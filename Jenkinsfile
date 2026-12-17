@@ -4,11 +4,18 @@ pipeline {
 
     environment {
         PYTHON = 'C:\\Users\\STUDENT\\AppData\\Local\\Programs\\Python\\Python313\\python.exe'
+
+        DOCKER_PATH = 'C:\\Users\\STUDENT\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
+
+        PATH = "${DOCKER_PATH};${env.PATH}"
+
         IMAGE_NAME = 'my-python-app'
+
         DOCKERHUB_USER = 'aishu01926'
     }
 
     stages {
+
         stage('Checkout Code') {
             steps {
                 checkout scm
@@ -18,6 +25,15 @@ pipeline {
         stage('Application Build') {
             steps {
                 bat '"%PYTHON%" -m py_compile app.py'
+                echo 'Application build successful!'
+            }
+        }
+
+        stage('Check Docker') {
+            steps {
+                bat 'where docker'
+                bat 'docker --version'
+                bat 'docker info'
             }
         }
 
@@ -29,6 +45,8 @@ pipeline {
                     passwordVariable: 'DH_TOKEN'
                 )]) {
                     bat 'docker build -t %DH_USER%/%IMAGE_NAME%:%BUILD_NUMBER% .'
+
+                    bat 'docker tag %DH_USER%/%IMAGE_NAME%:%BUILD_NUMBER% %DH_USER%/%IMAGE_NAME%:latest'
                 }
             }
         }
@@ -41,7 +59,12 @@ pipeline {
                     passwordVariable: 'DH_TOKEN'
                 )]) {
                     bat 'echo %DH_TOKEN%| docker login -u %DH_USER% --password-stdin'
+
                     bat 'docker push %DH_USER%/%IMAGE_NAME%:%BUILD_NUMBER%'
+
+                    bat 'docker push %DH_USER%/%IMAGE_NAME%:latest'
+
+                    bat 'docker logout'
                 }
             }
         }
@@ -49,10 +72,11 @@ pipeline {
 
     post {
         success {
-            echo 'Docker image successfully pushed to Docker Hub!'
+            echo 'SUCCESS: Docker image built, tagged and pushed to Docker Hub!'
         }
+
         failure {
-            echo 'Pipeline failed. Check Console Output.'
+            echo 'FAILED: Check Console Output.'
         }
     }
 }
