@@ -1,9 +1,9 @@
+
 pipeline {
     agent any
 
     environment {
-        REGISTRY = "localhost:5000"
-        IMAGE_NAME = "abh-app"
+        IMAGE_NAME = 'my-python-app'
     }
 
     stages {
@@ -13,29 +13,38 @@ pipeline {
             }
         }
 
-        stage('2. Application Build & Test') {
+        stage('2. Application Build') {
             steps {
-                bat 'C:\\Users\\VVCE\\AppData\\Local\\Programs\\Python\\Python311\\python.exe app.py'
+                bat 'python -m py_compile app.py'
             }
         }
 
-        stage('3. Build & Tag Docker Image') {
+        stage('3. Build and Tag Docker Image') {
             steps {
-                bat "docker build -t ${REGISTRY}/${IMAGE_NAME}:${BUILD_NUMBER} ."
+                bat "docker build -t %DOCKERHUB_USER%/${IMAGE_NAME}:${BUILD_NUMBER} ."
             }
         }
 
-        stage('4. Push Image to Registry') {
+        stage('4. Push Image to Docker Hub') {
             steps {
-                bat "docker push ${REGISTRY}/${IMAGE_NAME}:${BUILD_NUMBER}"
-               
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    bat 'echo %DOCKERHUB_TOKEN%| docker login -u %DOCKERHUB_USER% --password-stdin'
+                    bat "docker push %DOCKERHUB_USER%/${IMAGE_NAME}:${BUILD_NUMBER}"
+                }
             }
         }
     }
 
     post {
         success {
-            echo "Pipeline succeeded! Image ${REGISTRY}/${IMAGE_NAME}:${BUILD_NUMBER} is available locally and in the registry."
+            echo 'Docker image successfully pushed to Docker Hub!'
+        }
+        failure {
+            echo 'Pipeline failed. Check the console output.'
         }
     }
 }
